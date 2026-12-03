@@ -26,6 +26,11 @@ button.p{background:var(--ac);color:#fff;border-color:var(--ac);width:100%;margi
 .pill{background:var(--card);border:1px solid var(--bd);border-radius:99px;padding:4px 10px;font-size:13px}
 .lbl{background:var(--card);color:var(--tx);border:1px solid var(--bd);font-size:12px;padding:1px 6px}
 .mk{width:100%;height:100%;border-radius:50%;border:3px solid #fff;box-sizing:border-box}
+#sos{background:#c62828;color:#fff;border-color:#c62828;font-weight:700}
+#ov{display:none;position:fixed;inset:0;z-index:5000;background:#b71c1c;color:#fff;text-align:center;padding:24px;box-sizing:border-box;flex-direction:column;justify-content:center;gap:14px;animation:bl 1s infinite alternate}
+@keyframes bl{from{background:#b71c1c}to{background:#e53935}}
+#ov h2{font-size:30px;margin:0}#ov p{font-size:20px;margin:0}
+#ov button{font-size:18px;padding:14px;border:0;border-radius:12px;background:#fff;color:#b71c1c;font-weight:700}
 </style>
 </head>
 <body>
@@ -44,8 +49,9 @@ button.p{background:var(--ac);color:#fff;border-color:var(--ac);width:100%;margi
 <div id="game">
   <div id="map"></div>
   <div id="top"><span class="pill" id="info"></span><span class="pill" id="gps">GPS…</span><span class="pill" id="net">Réseau…</span></div>
-  <div id="bot"><button id="all">Tout voir</button><button id="me">Me suivre</button><button id="hit">💥 Touché</button><button id="quit">Quitter</button></div>
+  <div id="bot"><button id="all">Tout voir</button><button id="me">Me suivre</button><button id="hit">💥 Touché</button><button id="sos">🚨 SOS</button><button id="quit">Quitter</button></div>
 </div>
+<div id="ov"><h2 id="ovt"></h2><p id="ovd"></p><button id="ovmap">Voir sur la carte</button><button id="ovend">Annuler mon alerte</button><button id="ovok">OK, bien reçu</button></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
@@ -69,7 +75,9 @@ $('go').onclick=()=>{
   topic='airsoftmap-'+code+'-'+team;
   $('setup').style.display='none';$('game').style.display='block';
   $('info').textContent=code+' · '+team;
-  initMap();connect();startGPS();
+  initMap();connect();connectAlerts();startGPS();
+  try{if('Notification' in window&&Notification.permission==='default')Notification.requestPermission()}catch(e){}
+  try{actx=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}
 };
 
 function initMap(){
@@ -90,6 +98,60 @@ function connect(){
     renderMates();
   };
 }
+// ---- SOS : canal commun à toutes les équipes de la partie ----
+let sosTaps=0,sosTimer=null,alertTopic='',aes=null,actx=null,seen={},alertMk={},curAlert=null;
+function connectAlerts(){
+  alertTopic='airsoftmap-'+code+'-alerte';
+  aes=new EventSource('https://ntfy.sh/'+alertTopic+'/sse?since=1m');
+  aes.onmessage=ev=>{
+    let m;try{m=JSON.parse(JSON.parse(ev.data).message)}catch(e){return}
+    if(!m||!m.aid||seen[m.aid]||Date.now()-m.t>60000)return;
+    seen[m.aid]=1;
+    if(m.type==='sos')showAlert(m);else if(m.type==='fin')endAlert(m.id);
+  };
+}
+function postAlert(m){
+  return fetch('https://ntfy.sh/'+alertTopic,{method:'POST',body:JSON.stringify(m)})
+    .then(r=>{if(!r.ok)throw 0}).catch(()=>alert('Échec d’envoi de l’alerte. Réessaie ou préviens par radio.'));
+}
+$('sos').onclick=()=>{
+  sosTaps++;clearTimeout(sosTimer);
+  if(sosTaps>=3){sosTaps=0;$('sos').textContent='🚨 SOS';
+    postAlert({type:'sos',aid:id+Date.now(),id,n:name,la:pos?pos.la:null,lo:pos?pos.lo:null,t:Date.now()});return}
+  $('sos').textContent='🚨 encore '+(3-sosTaps)+'×';
+  sosTimer=setTimeout(()=>{sosTaps=0;$('sos').textContent='🚨 SOS'},3000);
+};
+function beep(){
+  try{if(!actx)return;actx.resume();
+    for(let i=0;i<6;i++){const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=i%2?660:880;g.gain.value=.4;o.connect(g);g.connect(actx.destination);o.start(actx.currentTime+i*.35);o.stop(actx.currentTime+i*.35+.3)}}catch(e){}
+}
+function showAlert(m){
+  const mine=m.id===id,who=String(m.n||'?').slice(0,14);
+  curAlert=m;
+  $('ovt').textContent=mine?'🚨 Alerte envoyée':'🚨 ALERTE de '+who;
+  let d=mine?'Tout le monde est prévenu.':'Gros problème signalé.';
+  const ok=typeof m.la==='number'&&typeof m.lo==='number';
+  if(ok&&pos&&!mine)d+=' Il est à '+Math.round(map.distance([pos.la,pos.lo],[m.la,m.lo]))+' m.';
+  if(!ok)d+=' Position inconnue.';
+  $('ovd').textContent=d;
+  $('ovmap').style.display=ok?'block':'none';
+  $('ovend').style.display=mine?'block':'none';
+  $('ov').style.display='flex';
+  if(ok){if(alertMk[m.id])alertMk[m.id].remove();
+    alertMk[m.id]=L.marker([m.la,m.lo],{icon:L.divIcon({className:'',html:'<div style="font-size:30px">🚨</div>',iconSize:[34,34],iconAnchor:[17,17]}),zIndexOffset:2000}).addTo(map).bindTooltip(who,{permanent:true,direction:'top',className:'lbl'})}
+  if(!mine){
+    try{navigator.vibrate&&navigator.vibrate([500,200,500,200,500])}catch(e){}
+    beep();
+    try{if('Notification' in window&&Notification.permission==='granted')new Notification('🚨 Alerte airsoft',{body:who+' signale un gros problème',requireInteraction:true})}catch(e){}
+  }
+}
+function endAlert(pid){
+  if(alertMk[pid]){alertMk[pid].remove();delete alertMk[pid]}
+  if(curAlert&&curAlert.id===pid){$('ov').style.display='none';curAlert=null}
+}
+$('ovok').onclick=()=>{$('ov').style.display='none'};
+$('ovmap').onclick=()=>{$('ov').style.display='none';if(curAlert&&typeof curAlert.la==='number'){follow=false;map.setView([curAlert.la,curAlert.lo],18)}};
+$('ovend').onclick=()=>{endAlert(id);postAlert({type:'fin',aid:id+'f'+Date.now(),id,t:Date.now()})};
 function send(force){
   if(!pos||Date.now()-lastSent<(force?1500:5000))return;
   lastSent=Date.now();
@@ -124,7 +186,7 @@ $('all').onclick=()=>{
 };
 $('me').onclick=()=>{follow=true;if(pos)map.setView([pos.la,pos.lo],17)};
 $('hit').onclick=()=>{hit=!hit;$('hit').textContent=hit?'✅ Revenu':'💥 Touché';if(meMk)meMk.setIcon(icon(TEAMS[team],hit));send(true)};
-$('quit').onclick=()=>{if(es)es.close();location.reload()};
+$('quit').onclick=()=>{if(es)es.close();if(aes)aes.close();location.reload()};
 </script>
 </body>
 </html>
