@@ -3,175 +3,128 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Airsoft – Radar d’équipe</title>
+<title>Airsoft – Carte d’équipe</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
-:root{--bg:#f4f5f2;--card:#fff;--tx:#1c211a;--mut:#667062;--bd:#d9ddd5;--ac:#3f6b2a;--grid:#c9cfc2;--map:#e9ede3;
-box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12150f;--card:#1b2017;--tx:#e8ecdf;--mut:#9aa593;--bd:#2f3729;--ac:#8fc46b;--grid:#2e3628;--map:#171b13;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#12150f;--card:#1b2017;--tx:#e8ecdf;--mut:#9aa593;--bd:#2f3729;--ac:#8fc46b;--grid:#2e3628;--map:#171b13;color-scheme:dark}
-html,body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
-main{max-width:560px;margin:0 auto;padding:14px}
-h1{font-size:20px;margin:4px 0 12px}
-.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:12px}
+:root{--bg:#f4f5f2;--card:#fff;--tx:#1c211a;--mut:#667062;--bd:#d9ddd5;--ac:#3f6b2a}
+@media (prefers-color-scheme:dark){:root{--bg:#12150f;--card:#1b2017;--tx:#e8ecdf;--mut:#9aa593;--bd:#2f3729;--ac:#8fc46b;color-scheme:dark}}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+#setup{max-width:520px;margin:0 auto;padding:16px}
+h1{font-size:20px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px}
 label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 input{width:100%;box-sizing:border-box;padding:11px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx);font-size:16px}
-button{padding:11px 14px;border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--tx);font-size:15px;cursor:pointer}
+button{padding:10px 12px;border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--tx);font-size:15px}
 button.p{background:var(--ac);color:#fff;border-color:var(--ac);width:100%;margin-top:14px;font-weight:600}
-.teams{display:flex;gap:8px;flex-wrap:wrap}
-.teams button{flex:1;min-width:70px;border-width:2px}
-.teams button.on{outline:3px solid var(--tx)}
+.teams{display:flex;gap:8px;flex-wrap:wrap}.teams button{flex:1;min-width:70px;border-width:2px}.teams button.on{outline:3px solid var(--tx)}
 .hint{font-size:13px;color:var(--mut)}
-#game{display:none}
-.bar{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:8px;flex-wrap:wrap}
-.pill{font-size:13px;padding:4px 10px;border-radius:99px;border:1px solid var(--bd);background:var(--card)}
-canvas{width:100%;aspect-ratio:1/1;border-radius:14px;border:1px solid var(--bd);background:var(--map);touch-action:none;display:block}
-.row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--bd)}
-.row:last-child{border:0}
-.dot{width:14px;height:14px;border-radius:50%;flex:none}
-.row b{flex:1}.row span{color:var(--mut);font-size:14px}
-.ctl{display:flex;gap:8px;margin-top:8px}.ctl button{flex:1}
-#err{color:#d33;font-size:14px;margin-top:8px}
+#game{display:none;position:fixed;inset:0}
+#map{position:absolute;inset:0}
+#top{position:absolute;z-index:1000;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top,0px));display:flex;gap:6px;flex-wrap:wrap}
+#bot{position:absolute;z-index:1000;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));display:flex;gap:6px}
+#bot button{flex:1}
+.pill{background:var(--card);border:1px solid var(--bd);border-radius:99px;padding:4px 10px;font-size:13px}
+.lbl{background:var(--card);color:var(--tx);border:1px solid var(--bd);font-size:12px;padding:1px 6px}
+.mk{width:100%;height:100%;border-radius:50%;border:3px solid #fff;box-sizing:border-box}
 </style>
 </head>
 <body>
-<main>
-<h1>🎯 Radar d’équipe</h1>
-
-<div id="setup" class="card">
-  <label for="nm">Ton pseudo</label>
-  <input id="nm" maxlength="14" placeholder="Ex. Faucon" autocomplete="off">
-  <label for="code">Code de partie (le même pour tous les joueurs)</label>
-  <input id="code" maxlength="16" placeholder="Ex. foret42" autocapitalize="off" autocomplete="off">
-  <label>Ton équipe</label>
-  <div class="teams" id="teams"></div>
-  <button class="p" id="go">Rejoindre la partie</button>
-  <div id="err"></div>
-  <p class="hint">Tu ne vois que les joueurs qui ont le même code <b>et</b> la même équipe. Autorise la géolocalisation quand le navigateur le demande.</p>
+<div id="setup">
+  <h1>🎯 Carte d’équipe</h1>
+  <div class="card">
+    <label for="nm">Ton pseudo</label><input id="nm" maxlength="14" placeholder="Ex. Faucon" autocomplete="off">
+    <label for="code">Code de partie (long et difficile à deviner)</label><input id="code" maxlength="24" placeholder="Ex. foret-mardi-7391" autocapitalize="off" autocomplete="off">
+    <label>Ton équipe</label><div class="teams" id="teams"></div>
+    <button class="p" id="go">Rejoindre</button>
+    <p class="hint" id="err"></p>
+    <p class="hint">Tu ne vois que les joueurs ayant le même code et la même équipe. Les positions transitent par le service public ntfy.sh : quiconque connaît ton code et ton équipe peut les lire, donc évite un code simple.</p>
+  </div>
 </div>
 
 <div id="game">
-  <div class="bar"><span class="pill" id="info"></span><span class="pill" id="gps">GPS…</span></div>
-  <canvas id="cv"></canvas>
-  <div class="ctl">
-    <button id="zo">− Zoom</button><button id="zi">+ Zoom</button>
-    <button id="hit">💥 Touché</button>
-  </div>
-  <div class="card" style="margin-top:12px"><div id="list"></div></div>
-  <button id="quit" style="width:100%">Quitter</button>
+  <div id="map"></div>
+  <div id="top"><span class="pill" id="info"></span><span class="pill" id="gps">GPS…</span><span class="pill" id="net">Réseau…</span></div>
+  <div id="bot"><button id="all">Tout voir</button><button id="me">Me suivre</button><button id="hit">💥 Touché</button><button id="quit">Quitter</button></div>
 </div>
-</main>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 const TEAMS={rouge:'#e5484d',bleu:'#3b82f6',vert:'#30a46c',jaune:'#e5b800'};
 const $=id=>document.getElementById(id);
-let team='rouge',room=null,pos=null,watchId=null,zoom=1,hit=false,name='',code='';
-const cv=$('cv'),ctx=cv.getContext('2d');
+let team='rouge',name='',code='',topic='',id=Math.random().toString(36).slice(2,9);
+let map,pos=null,hit=false,follow=true,es=null,lastSent=0,mates={},markers={},meMk=null,acc=null;
 
-// Choix d’équipe
 Object.keys(TEAMS).forEach(t=>{
-  const b=document.createElement('button');
-  b.textContent=t[0].toUpperCase()+t.slice(1);
-  b.style.borderColor=TEAMS[t];
+  const b=document.createElement('button');b.textContent=t[0].toUpperCase()+t.slice(1);b.style.borderColor=TEAMS[t];
   b.onclick=()=>{team=t;[...$('teams').children].forEach(x=>x.classList.remove('on'));b.classList.add('on')};
-  if(t===team)b.classList.add('on');
-  $('teams').appendChild(b);
+  if(t===team)b.classList.add('on');$('teams').appendChild(b);
 });
 try{$('nm').value=localStorage.getItem('af_nm')||'';$('code').value=localStorage.getItem('af_code')||''}catch(e){}
 
-$('go').onclick=async()=>{
+$('go').onclick=()=>{
   name=$('nm').value.trim().replace(/[^\p{L}\p{N} _-]/gu,'')||'Joueur';
-  code=$('code').value.trim().toLowerCase().replace(/[^a-z0-9]/g,'');
-  if(!code){$('err').textContent='Entre un code de partie.';return}
+  code=$('code').value.trim().toLowerCase().replace(/[^a-z0-9-]/g,'');
+  if(code.length<4){$('err').textContent='Code trop court (4 caractères minimum).';return}
   try{localStorage.setItem('af_nm',name);localStorage.setItem('af_code',code)}catch(e){}
-  $('err').textContent='Connexion…';
-  let rt=null;
-  try{rt=window.claude&&await claude.use('room')}catch(e){}
-  if(!rt){$('err').textContent='Le partage en direct n’est pas disponible ici : ouvre le lien en étant connecté à Claude.';return}
-  try{
-    room=await rt.join('af-'+code+'-'+team);
-  }catch(e){$('err').textContent='Impossible de rejoindre : '+(e.message||e.code);return}
-  $('err').textContent='';
+  topic='airsoftmap-'+code+'-'+team;
   $('setup').style.display='none';$('game').style.display='block';
-  $('info').textContent=code+' · équipe '+team;
-  room.onPeers(()=>draw());
-  startGPS();
-  setInterval(draw,3000);
-  draw();
+  $('info').textContent=code+' · '+team;
+  initMap();connect();startGPS();
 };
 
+function initMap(){
+  map=L.map('map',{zoomControl:false}).setView([48.78,2.46],16);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+  map.on('dragstart',()=>{follow=false;$('me').textContent='Me suivre'});
+}
+function icon(c,x){return L.divIcon({className:'',html:'<div class="mk" style="background:'+c+'">'+(x?'<div style="text-align:center;font-size:13px;line-height:16px">✕</div>':'')+'</div>',iconSize:[22,22],iconAnchor:[11,11]})}
+
+function connect(){
+  es=new EventSource('https://ntfy.sh/'+topic+'/sse?since=2m');
+  es.onopen=()=>$('net').textContent='Connecté';
+  es.onerror=()=>$('net').textContent='Reconnexion…';
+  es.onmessage=ev=>{
+    let m;try{m=JSON.parse(JSON.parse(ev.data).message)}catch(e){return}
+    if(!m||m.id===id||typeof m.la!=='number'||typeof m.lo!=='number')return;
+    mates[m.id]={n:String(m.n||'?').slice(0,14),la:m.la,lo:m.lo,st:m.st?1:0,t:m.t||Date.now()};
+    renderMates();
+  };
+}
+function send(force){
+  if(!pos||Date.now()-lastSent<(force?1500:5000))return;
+  lastSent=Date.now();
+  fetch('https://ntfy.sh/'+topic,{method:'POST',body:JSON.stringify({id,n:name,la:+pos.la.toFixed(6),lo:+pos.lo.toFixed(6),st:hit?1:0,t:Date.now()})}).catch(()=>{});
+}
 function startGPS(){
   if(!navigator.geolocation){$('gps').textContent='GPS indisponible';return}
-  watchId=navigator.geolocation.watchPosition(p=>{
-    pos={la:p.coords.latitude,lo:p.coords.longitude,ac:p.coords.accuracy};
-    $('gps').textContent='GPS ±'+Math.round(pos.ac)+' m';
-    send();draw();
-  },e=>{$('gps').textContent='GPS refusé ou indisponible'},{enableHighAccuracy:true,maximumAge:2000,timeout:20000});
+  navigator.geolocation.watchPosition(p=>{
+    const first=!pos;pos={la:p.coords.latitude,lo:p.coords.longitude};
+    $('gps').textContent='GPS ±'+Math.round(p.coords.accuracy)+' m';
+    const ll=[pos.la,pos.lo];
+    if(!meMk){meMk=L.marker(ll,{icon:icon(TEAMS[team],hit),zIndexOffset:1000}).addTo(map).bindTooltip('Moi',{permanent:true,direction:'bottom',className:'lbl'});acc=L.circle(ll,{radius:p.coords.accuracy,color:TEAMS[team],weight:1,fillOpacity:.08}).addTo(map)}
+    else{meMk.setLatLng(ll);acc.setLatLng(ll);acc.setRadius(p.coords.accuracy)}
+    if(first||follow)map.setView(ll,first?17:map.getZoom());
+    send();
+  },()=>$('gps').textContent='GPS refusé',{enableHighAccuracy:true,maximumAge:2000,timeout:20000});
+  setInterval(()=>{send();renderMates()},5000);
 }
-function send(){
-  if(!room||!pos)return;
-  room.presence({n:name,la:+pos.la.toFixed(6),lo:+pos.lo.toFixed(6),ac:Math.round(pos.ac),st:hit?1:0,t:Date.now()}).catch(()=>{});
-}
-$('hit').onclick=()=>{hit=!hit;$('hit').textContent=hit?'✅ Je suis revenu':'💥 Touché';send();draw()};
-$('zi').onclick=()=>{zoom=Math.min(zoom*1.5,20);draw()};
-$('zo').onclick=()=>{zoom=Math.max(zoom/1.5,0.2);draw()};
-$('quit').onclick=()=>{if(watchId!=null)navigator.geolocation.clearWatch(watchId);if(room)room.leave();location.reload()};
-
-function mates(){
-  if(!room)return[];
-  return room.peers().filter(p=>!p.isMe&&typeof p.presence.la==='number'&&typeof p.presence.lo==='number');
-}
-const dist=(a,b)=>{const dy=(b.la-a.la)*110540,dx=(b.lo-a.lo)*111320*Math.cos(a.la*Math.PI/180);return{dx,dy,d:Math.hypot(dx,dy)}};
-const dirs=['N','NE','E','SE','S','SO','O','NO'];
-const bearing=(dx,dy)=>dirs[Math.round(((Math.atan2(dx,dy)*180/Math.PI+360)%360)/45)%8];
-
-function draw(){
-  if(!room)return;
-  const dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;
-  cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
-  const cs=getComputedStyle(document.documentElement),grid=cs.getPropertyValue('--grid').trim(),tx=cs.getPropertyValue('--tx').trim(),mut=cs.getPropertyValue('--mut').trim();
-  ctx.clearRect(0,0,W,H);
-  const ms=mates(),origin=pos||(ms[0]&&ms[0].presence);
-  const rows=[];
-  if(!origin){ctx.fillStyle=mut;ctx.font='15px system-ui';ctx.textAlign='center';ctx.fillText('En attente de ta position GPS…',W/2,H/2);renderList(rows);return}
-  const pts=ms.map(p=>{const r=dist(origin,p.presence);return{p,dx:r.dx,dy:r.dy,d:r.d,age:(Date.now()-(p.presence.t||p.updatedAt))/1000}});
-  const maxD=Math.max(40,...pts.map(q=>q.d));
-  const R=maxD*1.25/zoom,sc=Math.min(W,H)/2/R,cx=W/2,cy=H/2;
-  // anneaux de distance
-  const steps=[5,10,20,50,100,200,500,1000,2000],step=steps.find(s=>R/s<=4)||2000;
-  ctx.lineWidth=1;ctx.font='11px system-ui';ctx.textAlign='left';
-  for(let r=step;r<=R*1.5;r+=step){ctx.strokeStyle=grid;ctx.beginPath();ctx.arc(cx,cy,r*sc,0,7);ctx.stroke();ctx.fillStyle=mut;ctx.fillText(r+' m',cx+r*sc*0.707+3,cy-r*sc*0.707)}
-  ctx.strokeStyle=grid;ctx.beginPath();ctx.moveTo(cx,0);ctx.lineTo(cx,H);ctx.moveTo(0,cy);ctx.lineTo(W,cy);ctx.stroke();
-  ctx.fillStyle=tx;ctx.font='bold 13px system-ui';ctx.textAlign='center';ctx.fillText('N',cx,14);
-  // coéquipiers
-  pts.forEach(q=>{
-    const x=cx+q.dx*sc,y=cy-q.dy*sc,col=TEAMS[team],stale=q.age>30;
-    ctx.globalAlpha=stale?0.35:1;
-    ctx.fillStyle=col;ctx.beginPath();ctx.arc(x,y,9,0,7);ctx.fill();
-    if(q.p.presence.st){ctx.strokeStyle='#000';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x-6,y-6);ctx.lineTo(x+6,y+6);ctx.moveTo(x+6,y-6);ctx.lineTo(x-6,y+6);ctx.stroke()}
-    ctx.fillStyle=tx;ctx.font='12px system-ui';ctx.textAlign='center';
-    ctx.fillText(String(q.p.presence.n||'?').slice(0,14),Math.min(W-30,Math.max(30,x)),y-14);
-    ctx.globalAlpha=1;
-    rows.push(q);
-  });
-  // moi
-  if(pos){ctx.fillStyle=TEAMS[team];ctx.strokeStyle=tx;ctx.lineWidth=3;ctx.beginPath();ctx.arc(cx,cy,9,0,7);ctx.fill();ctx.stroke();
-    if(hit){ctx.strokeStyle='#000';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(cx-6,cy-6);ctx.lineTo(cx+6,cy+6);ctx.moveTo(cx+6,cy-6);ctx.lineTo(cx-6,cy+6);ctx.stroke()}}
-  ctx.fillStyle=tx;ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.fillText('Moi',cx,cy+24);
-  renderList(rows);
-}
-function renderList(rows){
-  const L=$('list');L.textContent='';
-  if(!rows.length){const d=document.createElement('div');d.className='hint';d.textContent='Aucun coéquipier connecté pour le moment. Partage le code « '+code+' » et l’équipe « '+team+' ».';L.appendChild(d);return}
-  rows.sort((a,b)=>a.d-b.d).forEach(q=>{
-    const r=document.createElement('div');r.className='row';
-    const dot=document.createElement('div');dot.className='dot';dot.style.background=TEAMS[team];
-    const b=document.createElement('b');b.textContent=(q.p.presence.n||'?')+(q.p.presence.st?' 💥':'');
-    const s=document.createElement('span');
-    s.textContent=Math.round(q.d)+' m '+bearing(q.dx,q.dy)+(q.age>30?' · il y a '+Math.round(q.age)+' s':'');
-    r.append(dot,b,s);L.appendChild(r);
+function renderMates(){
+  const now=Date.now();
+  Object.entries(mates).forEach(([k,m])=>{
+    const old=now-m.t>30000,ll=[m.la,m.lo];
+    let d='';if(pos)d=' · '+Math.round(map.distance([pos.la,pos.lo],ll))+' m';
+    const txt=m.n+(m.st?' 💥':'')+d;
+    if(!markers[k]){markers[k]=L.marker(ll,{icon:icon(TEAMS[team],m.st)}).addTo(map).bindTooltip('',{permanent:true,direction:'top',className:'lbl'})}
+    markers[k].setLatLng(ll).setIcon(icon(TEAMS[team],m.st)).setOpacity(old?.4:1).setTooltipContent(txt.replace(/[<>&]/g,''));
   });
 }
-addEventListener('resize',draw);
+$('all').onclick=()=>{
+  const pts=Object.values(mates).map(m=>[m.la,m.lo]);if(pos)pts.push([pos.la,pos.lo]);
+  if(pts.length)map.fitBounds(pts,{padding:[50,50],maxZoom:18});follow=false;
+};
+$('me').onclick=()=>{follow=true;if(pos)map.setView([pos.la,pos.lo],17)};
+$('hit').onclick=()=>{hit=!hit;$('hit').textContent=hit?'✅ Revenu':'💥 Touché';if(meMk)meMk.setIcon(icon(TEAMS[team],hit));send(true)};
+$('quit').onclick=()=>{if(es)es.close();location.reload()};
 </script>
 </body>
 </html>
