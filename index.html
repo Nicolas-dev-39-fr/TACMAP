@@ -57,7 +57,11 @@ button.p{background:var(--ac);color:#fff;border-color:var(--ac);width:100%;margi
 <script>
 const TEAMS={rouge:'#e5484d',bleu:'#3b82f6',vert:'#30a46c',jaune:'#e5b800'};
 const $=id=>document.getElementById(id);
-let team='rouge',name='',code='',topic='',id=Math.random().toString(36).slice(2,9);
+function getId(){
+  const r=Math.random().toString(36).slice(2,9);
+  try{let v=localStorage.getItem('af_id');if(!v){v=r;localStorage.setItem('af_id',v)}return v}catch(e){return r}
+}
+let team='rouge',name='',code='',topic='',id=getId();
 let map,pos=null,hit=false,follow=true,es=null,lastSent=0,mates={},markers={},meMk=null,acc=null;
 
 Object.keys(TEAMS).forEach(t=>{
@@ -94,7 +98,9 @@ function connect(){
   es.onmessage=ev=>{
     let m;try{m=JSON.parse(JSON.parse(ev.data).message)}catch(e){return}
     if(!m||m.id===id||typeof m.la!=='number'||typeof m.lo!=='number')return;
-    mates[m.id]={n:String(m.n||'?').slice(0,14),la:m.la,lo:m.lo,st:m.st?1:0,t:m.t||Date.now()};
+    const t=m.t||Date.now();
+    if(Date.now()-t>180000||(mates[m.id]&&mates[m.id].t>t))return;
+    mates[m.id]={n:String(m.n||'?').slice(0,14),la:m.la,lo:m.lo,st:m.st?1:0,t};
     renderMates();
   };
 }
@@ -173,6 +179,7 @@ function startGPS(){
 function renderMates(){
   const now=Date.now();
   Object.entries(mates).forEach(([k,m])=>{
+    if(now-m.t>180000){if(markers[k]){markers[k].remove();delete markers[k]}delete mates[k];return}
     const old=now-m.t>30000,ll=[m.la,m.lo];
     let d='';if(pos)d=' · '+Math.round(map.distance([pos.la,pos.lo],ll))+' m';
     const txt=m.n+(m.st?' 💥':'')+d;
